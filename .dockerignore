@@ -1,0 +1,13 @@
+# 构建镜像时排除的文件（不影响宿主机上的正常运行）
+__pycache__/
+*.pyc
+*.pyo
+*.log
+db.sqlite3
+.git/
+.idea/
+.vscode/
+mysql-data/
+docker-compose.yml
+*.bak
+*.bak-*

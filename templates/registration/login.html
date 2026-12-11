@@ -1,0 +1,503 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>统一备份管理系统 - 登录</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; }
+        body {
+            font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+            background: radial-gradient(1200px 800px at 75% 20%, #16307a 0%, transparent 60%),
+                        radial-gradient(1000px 700px at 15% 85%, #0d5c78 0%, transparent 55%),
+                        linear-gradient(135deg, #070d24 0%, #0b1b45 55%, #071033 100%);
+            color: #dfe8ff;
+            overflow: hidden;
+        }
+        [v-cloak] { display: none; }
+
+        /* ---- 动态网格背景 ---- */
+        .grid-bg {
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+            background-image:
+                linear-gradient(rgba(64,120,255,.07) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(64,120,255,.07) 1px, transparent 1px);
+            background-size: 44px 44px;
+            mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+            animation: gridMove 24s linear infinite;
+        }
+        @keyframes gridMove { from { background-position: 0 0; } to { background-position: 44px 44px; } }
+
+        /* ---- 扫描光带 ---- */
+        .scanline {
+            position: fixed; left: 0; right: 0; height: 160px; z-index: 0; pointer-events: none;
+            background: linear-gradient(180deg, transparent, rgba(90,160,255,.06), transparent);
+            animation: scan 9s linear infinite;
+        }
+        @keyframes scan { 0% { top: -20%; } 100% { top: 110%; } }
+
+        /* ---- 悬浮数据粒子 ---- */
+        .particles { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+        .particle {
+            position: absolute; bottom: -12px;
+            width: 5px; height: 5px; border-radius: 50%;
+            background: rgba(120,180,255,.75);
+            box-shadow: 0 0 8px rgba(120,180,255,.9);
+            animation: rise linear infinite;
+        }
+        @keyframes rise {
+            0%   { transform: translateY(0) scale(1); opacity: 0; }
+            12%  { opacity: .9; }
+            85%  { opacity: .35; }
+            100% { transform: translateY(-108vh) scale(.4); opacity: 0; }
+        }
+
+        /* ---- 二进制数字雨（数据流意象） ---- */
+        .bit-rain {
+            position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+            mask-image: linear-gradient(180deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+            -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+        }
+        .bit-col {
+            position: absolute; top: 0;
+            font-family: Consolas, monospace; font-size: 12px; line-height: 1.7;
+            color: rgba(90, 160, 255, .13); white-space: pre; letter-spacing: 1px;
+            animation: bitFall linear infinite;
+        }
+        @keyframes bitFall {
+            from { transform: translateY(-100%); }
+            to   { transform: translateY(115vh); }
+        }
+
+        /* ---- 左下角：备份运行日志滚动 ---- */
+        .backup-log {
+            position: fixed; left: 28px; bottom: 24px; z-index: 0; pointer-events: none;
+            font-family: Consolas, monospace; font-size: 11.5px; line-height: 2;
+            color: rgba(126, 176, 232, .62);
+        }
+        .backup-log .ln { white-space: nowrap; }
+        .backup-log .ln:first-child { opacity: .38; }
+        .backup-log .t { color: rgba(110, 140, 210, .55); margin-right: 10px; }
+        .backup-log .ok { color: rgba(94, 226, 173, .72); }
+        .backup-log .cursor {
+            display: inline-block; width: 7px; height: 12px; margin-left: 6px;
+            background: rgba(126, 200, 255, .7); vertical-align: -1px;
+            animation: blink 1.1s steps(1) infinite;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* ---- 数据备份管线可视化（源 → 加密 → 备份存储） ---- */
+        .backup-visual { margin-top: 46px; max-width: 470px; }
+        .flow-grid {
+            display: grid;
+            grid-template-columns: 58px 1fr 92px;
+            grid-template-rows: repeat(3, 56px);
+            column-gap: 0; row-gap: 14px; align-items: center;
+        }
+        .flow-src {
+            width: 54px; height: 54px; border-radius: 13px;
+            background: rgba(15, 30, 70, .85);
+            border: 1px solid rgba(100, 150, 255, .32);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 16px rgba(30, 80, 200, .28), inset 0 1px 0 rgba(150,190,255,.14);
+        }
+        .flow-src svg { width: 27px; height: 27px; }
+        .flow-src .src-name {
+            position: absolute; left: 50%; transform: translateX(-50%);
+            top: calc(100% + 3px); font-size: 10.5px; color: #6f86b8; letter-spacing: 1px; white-space: nowrap;
+        }
+        .flow-src { position: relative; }
+        .pipe {
+            position: relative; height: 2px; margin: 0 2px;
+            background: linear-gradient(90deg, rgba(80, 140, 255, .12), rgba(77, 227, 255, .4));
+        }
+        .pipe::before {
+            content: ""; position: absolute; right: -1px; top: -3px;
+            border-left: 6px solid rgba(77, 227, 255, .8);
+            border-top: 4px solid transparent; border-bottom: 4px solid transparent;
+        }
+        .pipe::after {
+            content: ""; position: absolute; top: -2.5px; left: -4%;
+            width: 7px; height: 7px; border-radius: 50%;
+            background: #4de3ff; box-shadow: 0 0 10px #4de3ff;
+            animation: flowDot 2.4s linear infinite;
+        }
+        .pipe.d2::after { animation-delay: .8s; }
+        .pipe.d3::after { animation-delay: 1.6s; }
+        @keyframes flowDot {
+            0%   { left: -4%; opacity: 0; }
+            12%  { opacity: 1; }
+            88%  { opacity: 1; }
+            100% { left: 101%; opacity: 0; }
+        }
+        .flow-core {
+            grid-column: 3; grid-row: 1 / span 3;
+            justify-self: center; position: relative;
+            width: 92px; height: 92px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            background: radial-gradient(circle at 50% 38%, rgba(37, 99, 235, .55), rgba(6, 182, 212, .28) 70%);
+            border: 1px solid rgba(120, 210, 255, .45);
+            box-shadow: 0 0 34px rgba(37, 120, 235, .5);
+            animation: pulseGlow 3s ease-in-out infinite;
+        }
+        .flow-core::before, .flow-core::after {
+            content: ""; position: absolute; inset: -12px; border-radius: 50%;
+            border: 1px solid rgba(100, 190, 255, .35);
+            animation: ping 2.8s ease-out infinite;
+        }
+        .flow-core::after { animation-delay: 1.4s; }
+        @keyframes ping {
+            0%   { transform: scale(.82); opacity: .8; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+        .flow-caption {
+            margin-top: 30px; font-size: 12.5px; color: #6f86b8; letter-spacing: 2px;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .flow-caption::before { content: ""; width: 26px; height: 1px;
+            background: linear-gradient(90deg, #4de3ff, transparent); }
+
+        /* ---- 布局 ---- */
+        .stage {
+            position: relative; z-index: 1;
+            height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            gap: 90px; padding: 0 5vw;
+        }
+
+        /* ---- 左侧品牌区 ---- */
+        .brand-side { max-width: 520px; }
+        .logo-row { display: flex; align-items: center; gap: 16px; margin-bottom: 26px; }
+        .logo-ring {
+            width: 62px; height: 62px; border-radius: 16px;
+            background: linear-gradient(135deg, #2563eb, #06b6d4);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 30px rgba(37,99,235,.55);
+            animation: pulseGlow 3s ease-in-out infinite;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 22px rgba(37,99,235,.45); }
+            50%      { box-shadow: 0 0 42px rgba(6,182,212,.65); }
+        }
+        .sys-name { font-size: 40px; font-weight: bold; letter-spacing: 4px;
+            background: linear-gradient(90deg, #7db4ff, #4de3ff);
+            -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .sys-sub { margin-top: 8px; font-size: 15px; color: #8fa8d8; letter-spacing: 6px; }
+        .slogans { margin-top: 34px; display: flex; flex-direction: column; gap: 14px; }
+        .slogan { display: flex; align-items: center; gap: 12px; font-size: 15px; color: #b9c9ee; }
+        .slogan .dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: #4de3ff; box-shadow: 0 0 10px #4de3ff; flex: none;
+        }
+        .clock {
+            margin-top: 40px; font-family: Consolas, monospace;
+            font-size: 15px; color: #6fe3ff; letter-spacing: 2px;
+            text-shadow: 0 0 12px rgba(111,227,255,.6);
+        }
+        .clock .date { color: #8fa8d8; margin-left: 16px; letter-spacing: 1px; }
+
+        /* ---- 右侧登录卡片 ---- */
+        .login-card {
+            width: 420px; flex: none;
+            background: linear-gradient(160deg, rgba(23,38,86,.92), rgba(10,20,50,.92));
+            border: 1px solid rgba(110,160,255,.28);
+            border-radius: 18px;
+            padding: 44px 40px 36px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 24px 70px rgba(2,8,32,.7), inset 0 1px 0 rgba(150,190,255,.18);
+            position: relative;
+            animation: cardIn .7s cubic-bezier(.2,.9,.3,1.2);
+        }
+        @keyframes cardIn { from { opacity: 0; transform: translateY(36px) scale(.96); } to { opacity: 1; transform: none; } }
+        .login-card::before {
+            content: ""; position: absolute; inset: -1px; border-radius: 18px; pointer-events: none;
+            background: linear-gradient(120deg, rgba(77,227,255,.5), transparent 30%, transparent 70%, rgba(77,140,255,.5));
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor; mask-composite: exclude; padding: 1px;
+        }
+        .card-title { text-align: center; font-size: 22px; font-weight: bold; letter-spacing: 3px; color: #eaf2ff; }
+        .card-sub { text-align: center; font-size: 12.5px; color: #7e93c4; margin: 8px 0 30px; letter-spacing: 1px; }
+        .card-sub .sec-line { display: inline-block; width: 46px; height: 1px; vertical-align: middle;
+            background: linear-gradient(90deg, transparent, #4de3ff); margin: 0 8px; }
+        .card-sub .sec-line.r { background: linear-gradient(90deg, #4de3ff, transparent); }
+
+        .field { margin-bottom: 20px; }
+        .field label { display: block; font-size: 13px; color: #9db3e0; margin-bottom: 8px; letter-spacing: 1px; }
+        .input-wrap { position: relative; }
+        .input-wrap .icon {
+            position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+            width: 17px; height: 17px; opacity: .75;
+        }
+        .input-wrap input {
+            width: 100%; padding: 12px 14px 12px 40px;
+            background: rgba(9,18,45,.75);
+            border: 1px solid rgba(100,140,220,.35);
+            border-radius: 8px; color: #eaf2ff; font-size: 14px;
+            outline: none; transition: all .25s;
+        }
+        .input-wrap input::placeholder { color: #5a6f9e; }
+        .input-wrap input:focus {
+            border-color: #4de3ff;
+            box-shadow: 0 0 0 3px rgba(77,227,255,.12), 0 0 18px rgba(77,227,255,.25);
+            background: rgba(12,24,58,.9);
+        }
+        .errorlist { list-style: none; color: #ff8080; font-size: 12px; margin-top: 6px; }
+
+        .alert {
+            background: rgba(255,80,80,.1);
+            border: 1px solid rgba(255,90,90,.4);
+            color: #ff9c9c; border-radius: 8px;
+            padding: 10px 12px; font-size: 13px; text-align: center;
+            margin-bottom: 18px;
+            animation: shake .45s;
+        }
+        @keyframes shake {
+            0%,100% { transform: translateX(0); }
+            20% { transform: translateX(-7px); } 40% { transform: translateX(7px); }
+            60% { transform: translateX(-4px); } 80% { transform: translateX(4px); }
+        }
+
+        .btn-login {
+            width: 100%; padding: 13px; margin-top: 6px;
+            background: linear-gradient(90deg, #2563eb, #06b6d4);
+            color: #fff; border: none; border-radius: 8px;
+            font-size: 15.5px; letter-spacing: 8px; text-indent: 8px;
+            cursor: pointer; position: relative; overflow: hidden;
+            transition: all .25s; font-weight: bold;
+        }
+        .btn-login:hover:not(:disabled) {
+            box-shadow: 0 0 26px rgba(6,182,212,.55);
+            transform: translateY(-1px);
+        }
+        .btn-login:disabled { opacity: .75; cursor: wait; }
+        .btn-login::after {
+            content: ""; position: absolute; top: 0; left: -80%; width: 50%; height: 100%;
+            background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent);
+            animation: sheen 2.8s ease-in-out infinite;
+        }
+        @keyframes sheen { 0% { left: -80%; } 55%, 100% { left: 130%; } }
+        .spinner {
+            display: inline-block; width: 15px; height: 15px; vertical-align: -2px;
+            border: 2px solid rgba(255,255,255,.4); border-top-color: #fff;
+            border-radius: 50%; animation: spin .7s linear infinite; margin-right: 6px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .card-foot { text-align: center; margin-top: 24px; font-size: 12px; color: #5a6f9e; letter-spacing: 1px; }
+
+        @media (max-width: 960px) {
+            .brand-side { display: none; }
+            .login-card { width: min(420px, 92vw); }
+            .backup-log, .bit-rain { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="grid-bg"></div>
+    <div class="scanline"></div>
+
+    <div class="stage">
+        <!-- 以下背景层含 Vue 指令，必须位于挂载点 .stage 内，否则不渲染 -->
+        <div class="bit-rain" v-cloak>
+            <span v-for="c in bitCols" :key="c.id" class="bit-col"
+                  :style="{ left: c.left, animationDuration: c.duration, animationDelay: c.delay }">[[ c.text ]]</span>
+        </div>
+        <div class="particles" v-cloak>
+            <span v-for="p in particles" :key="p.id" class="particle"
+                  :style="{ left: p.left, animationDuration: p.duration, animationDelay: p.delay, width: p.size, height: p.size }"></span>
+        </div>
+        <div class="backup-log" v-cloak>
+            <div v-for="l in logLines" :key="l.id" class="ln">
+                <span class="t">[ [[ l.t ]] ]</span><span :class="l.cls">[[ l.text ]]</span>
+            </div>
+            <div class="ln"><span class="t">[ [[ time ]] ]</span><span>backupd 运行中<span class="cursor"></span></span></div>
+        </div>
+        <!-- 左侧品牌区 -->
+        <div class="brand-side" v-cloak>
+            <div class="logo-row">
+                <div class="logo-ring">
+                    <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 5.5v5.2c0 5 3.4 9.3 8 10.8 4.6-1.5 8-5.8 8-10.8V5.5L12 2z"/>
+                        <path d="M12 8v5" stroke="#fff"/><circle cx="12" cy="15.6" r="0.6" fill="#fff"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="sys-name">统一备份管理系统</div>
+                </div>
+            </div>
+            <div class="sys-sub">DATA&nbsp;PROTECTION&nbsp;PLATFORM</div>
+            <div class="slogans">
+                <div class="slogan"><span class="dot"></span>全量 / 增量 / 差异备份策略，灵活调度</div>
+                <div class="slogan"><span class="dot"></span>数据加密传输，端到端安全保障</div>
+                <div class="slogan"><span class="dot"></span>实时监控备份任务，异常即时告警</div>
+            </div>
+            <div class="clock">[[ time ]]<span class="date">[[ date ]]</span></div>
+
+            <!-- 数据备份管线：源 → 加密通道 → 备份保护 -->
+            <div class="backup-visual" v-cloak>
+                <div class="flow-grid">
+                    <div class="flow-src">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#7ec8ff" stroke-width="1.7" stroke-linecap="round">
+                            <rect x="3.5" y="4" width="17" height="6" rx="1.5"/>
+                            <rect x="3.5" y="14" width="17" height="6" rx="1.5"/>
+                            <circle cx="7.4" cy="7" r=".9" fill="#7ec8ff" stroke="none"/>
+                            <circle cx="7.4" cy="17" r=".9" fill="#7ec8ff" stroke="none"/>
+                            <path d="M11 7h6M11 17h6"/>
+                        </svg>
+                        <span class="src-name">应用服务器</span>
+                    </div>
+                    <div class="pipe"></div>
+                    <div class="flow-src">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#7ec8ff" stroke-width="1.7" stroke-linecap="round">
+                            <ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/>
+                            <path d="M4.5 5.5v6.5c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8V5.5"/>
+                            <path d="M4.5 12v6.5c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8V12"/>
+                        </svg>
+                        <span class="src-name">业务数据库</span>
+                    </div>
+                    <div class="pipe d2"></div>
+                    <div class="flow-src">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#7ec8ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M7 18a4.5 4.5 0 0 1-.4-8.98A6 6 0 0 1 18.2 8.6 4 4 0 0 1 17.5 18H7z"/>
+                            <path d="M12 11.5v6M9.6 13.9 12 11.5l2.4 2.4"/>
+                        </svg>
+                        <span class="src-name">文件目录</span>
+                    </div>
+                    <div class="pipe d3"></div>
+                    <div class="flow-core">
+                        <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#dff1ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2.5 4.5 5.6v5.3c0 4.9 3.2 8.6 7.5 10.1 4.3-1.5 7.5-5.2 7.5-10.1V5.6L12 2.5z"/>
+                            <path d="M8.8 12.2l2.2 2.2 4.4-4.6"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="flow-caption">数据经加密通道传输，集中保护至备份存储</div>
+            </div>
+        </div>
+
+        <!-- 右侧登录卡片 -->
+        <div class="login-card">
+            <div class="card-title">用户登录</div>
+            <div class="card-sub">
+                <span class="sec-line"></span>SECURE&nbsp;ACCESS<span class="sec-line r"></span>
+            </div>
+
+            {% if form.errors %}
+                <div class="alert">用户名或密码错误，请重试</div>
+            {% endif %}
+            {% if next and user.is_authenticated %}
+                <div class="alert">您的账号没有访问该页面的权限</div>
+            {% endif %}
+
+            <form method="post" action="{% url 'login' %}" @submit="loading = true">
+                {% csrf_token %}
+                <div class="field">
+                    <label for="{{ form.username.id_for_label }}">用户名</label>
+                    <div class="input-wrap">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#7ea2e8" stroke-width="1.8" stroke-linecap="round">
+                            <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>
+                        </svg>
+                        {{ form.username }}
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="{{ form.password.id_for_label }}">密码</label>
+                    <div class="input-wrap">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#7ea2e8" stroke-width="1.8" stroke-linecap="round">
+                            <rect x="4" y="10.5" width="16" height="10" rx="2"/>
+                            <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.5" r="1.2" fill="#7ea2e8"/>
+                        </svg>
+                        {{ form.password }}
+                    </div>
+                </div>
+                <input type="hidden" name="next" value="{{ next }}">
+                <button type="submit" class="btn-login" :disabled="loading">
+                    <span v-if="loading"><span class="spinner"></span>正在验证...</span>
+                    <span v-else>登 录</span>
+                </button>
+            </form>
+            <div class="card-foot">UNIFIED BACKUP SYSTEM © 2026</div>
+        </div>
+    </div>
+
+    <script src="{% static 'js/vue.global.prod.js' %}"></script>
+    <script>
+        const { createApp, ref, onMounted, onUnmounted } = Vue;
+
+        createApp({
+            delimiters: ['[[', ']]'],
+            setup() {
+                /* 悬浮数据粒子（随机分布） */
+                const particles = ref(Array.from({ length: 22 }, (_, i) => ({
+                    id: i,
+                    left: (Math.random() * 100).toFixed(2) + '%',
+                    size: (3 + Math.random() * 4).toFixed(1) + 'px',
+                    duration: (7 + Math.random() * 9).toFixed(1) + 's',
+                    delay: (Math.random() * 9).toFixed(1) + 's',
+                })));
+
+                /* 二进制数字雨（低透明度背景装饰） */
+                const bitCols = ref(Array.from({ length: 12 }, (_, i) => ({
+                    id: i,
+                    left: (2 + Math.random() * 96).toFixed(2) + '%',
+                    duration: (18 + Math.random() * 20).toFixed(1) + 's',
+                    delay: (-Math.random() * 20).toFixed(1) + 's',
+                    text: Array.from({ length: 46 },
+                        () => (Math.random() < .5 ? '0' : '1')).join('\n'),
+                })));
+
+                /* 左下角：模拟备份运行日志滚动 */
+                const LOG_POOL = [
+                    { text: '增量备份完成 · 10.0.28.103 · 2.4 GB', cls: 'ok' },
+                    { text: '备份集校验通过 · SHA-256 一致', cls: 'ok' },
+                    { text: '传输通道已加密 · TLS 1.3', cls: '' },
+                    { text: '存储池巡检正常 · 使用率 18.3%', cls: '' },
+                    { text: '全量备份完成 · catalog 系统目录 · 512 MB', cls: 'ok' },
+                    { text: '备份任务调度就绪 · 每日 02:00', cls: '' },
+                    { text: '快照归档完成 · 保留 30 天', cls: '' },
+                    { text: '异地容灾副本同步完成', cls: 'ok' },
+                ];
+                const logLines = ref([]);
+                let logTimer = null, logIdx = 0;
+                function pushLog() {
+                    const m = LOG_POOL[logIdx++ % LOG_POOL.length];
+                    const n = new Date();
+                    const pad = (x) => String(x).padStart(2, '0');
+                    logLines.value.push({
+                        id: Date.now() + '-' + logIdx,
+                        t: `${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`,
+                        text: m.text, cls: m.cls,
+                    });
+                    if (logLines.value.length > 5) logLines.value.shift();
+                }
+
+                /* 实时时钟 */
+                const time = ref('');
+                const date = ref('');
+                let timer = null;
+                function tick() {
+                    const n = new Date();
+                    const pad = (x) => String(x).padStart(2, '0');
+                    time.value = `${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`;
+                    const wd = ['日', '一', '二', '三', '四', '五', '六'][n.getDay()];
+                    date.value = `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())} 星期${wd}`;
+                }
+                onMounted(() => {
+                    tick();
+                    timer = setInterval(tick, 1000);
+                    pushLog(); pushLog(); pushLog();
+                    logTimer = setInterval(pushLog, 2600);
+                });
+                onUnmounted(() => { clearInterval(timer); clearInterval(logTimer); });
+
+                /* 登录按钮加载态 */
+                const loading = ref(false);
+
+                return { particles, bitCols, logLines, time, date, loading };
+            }
+        }).mount('.stage');
+    </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.pyc
+*.log
+db.sqlite3
+.env
+*.bak
+*.bak-*
+.idea/
+.vscode/
+*.swp
+.DS_Store

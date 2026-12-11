@@ -1,0 +1,6 @@
+# TYBF 运行依赖（与宿主机 /usr/bin/pip3 list 实测版本一致）
+Django==4.2.29
+PyMySQL==1.2.3
+requests==2.25.1
+urllib3==1.26.5
+cryptography==50.0.1
